@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="TollMate">
+    <title>TollMate Calculator</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Custom Config for Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    animation: {
+                        'in': 'fadeIn 0.3s ease-out',
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .no-scrollbar { -ms-overflow-style: none;  scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 via-white to-purple-50 min-h-screen text-gray-800 antialiased select-none">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useRef, useEffect } = React;
+
+        // --- ICONS (Inline SVGs for standalone compatibility) ---
+        const Icons = {
+            Car: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M14 17H9"/></svg>,
+            Bus: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>,
+            Truck: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>,
+            MapPin: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>,
+            Navigation: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>,
+            Plus: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14"/><path d="M12 5v14"/></svg>,
+            Trash2: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>,
+            ChevronDown: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m6 9 6 6 6-6"/></svg>,
+            Search: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
+            Check: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="20 6 9 17 4 12"/></svg>,
+            Zap: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+            CreditCard: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>,
+            ArrowRight: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
+            Route: ({size=24, className=""}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+        };
+
+        // --- CONFIGURATION ---
+        const EXPRESSWAYS = {
+          NLEX: { name: "NLEX", rfid: "Easytrip", color: "bg-blue-600", text: "text-blue-600", gradient: "from-blue-500 to-blue-700", system: "NORTH" },
+          SCTEX: { name: "SCTEX", rfid: "Easytrip", color: "bg-yellow-500", text: "text-yellow-600", gradient: "from-yellow-400 to-yellow-600", system: "NORTH" },
+          TPLEX: { name: "TPLEX", rfid: "Autosweep", color: "bg-orange-500", text: "text-orange-600", gradient: "from-orange-400 to-orange-600", system: "NORTH" },
+          SLEX: { name: "SLEX", rfid: "Autosweep", color: "bg-green-600", text: "text-green-600", gradient: "from-green-500 to-green-700", system: "SOUTH" },
+          SKYWAY: { name: "Skyway", rfid: "Autosweep", color: "bg-sky-500", text: "text-sky-600", gradient: "from-sky-400 to-sky-600", system: "SOUTH" },
+          STAR: { name: "STAR", rfid: "Autosweep", color: "bg-red-600", text: "text-red-600", gradient: "from-red-500 to-red-700", system: "SOUTH" },
+          CALAX: { name: "CALAX", rfid: "Easytrip", color: "bg-amber-500", text: "text-amber-600", gradient: "from-amber-400 to-amber-600", system: "CALAX" },
+          CAVITEX: { name: "CAVITEX", rfid: "Easytrip", color: "bg-indigo-600", text: "text-indigo-600", gradient: "from-indigo-500 to-indigo-700", system: "CAVITEX" },
+          MCX: { name: "MCX", rfid: "Autosweep", color: "bg-emerald-600", text: "text-emerald-600", gradient: "from-emerald-500 to-emerald-700", system: "SOUTH" },
+        };
+
+        const ALL_PLAZAS = [
+          // --- NLEX ---
+          { id: 'nlex_bal', name: "Balintawak", expressway: "NLEX", km: 0 },
+          { id: 'nlex_mind', name: "Mindanao Ave", expressway: "NLEX", km: 0 },
+          { id: 'nlex_karu', name: "Karuhatan", expressway: "NLEX", km: 0 },
+          { id: 'nlex_meyc', name: "Meycauayan", expressway: "NLEX", km: 10 },
+          { id: 'nlex_mari', name: "Marilao", expressway: "NLEX", km: 12 },
+          { id: 'nlex_arena', name: "Philippine Arena", expressway: "NLEX", km: 15 },
+          { id: 'nlex_boc', name: "Bocaue", expressway: "NLEX", km: 17 },
+          { id: 'nlex_tam', name: "Tambubong", expressway: "NLEX", km: 19 },
+          { id: 'nlex_balag', name: "Balagtas", expressway: "NLEX", km: 22 },
+          { id: 'nlex_rita', name: "Sta. Rita", expressway: "NLEX", km: 27 },
+          { id: 'nlex_pul', name: "Pulilan", expressway: "NLEX", km: 34 },
+          { id: 'nlex_sanfer', name: "San Fernando", expressway: "NLEX", km: 53 },
+          { id: 'nlex_mex', name: "Mexico", expressway: "NLEX", km: 60 },
+          { id: 'nlex_ang', name: "Angeles", expressway: "NLEX", km: 71 },
+          { id: 'nlex_dau', name: "Dau", expressway: "NLEX", km: 73 },
+          { id: 'nlex_ines', name: "Sta. Ines", expressway: "NLEX", km: 78 },
+          
+          // --- SCTEX ---
+          { id: 'sctex_tipo', name: "Tipo (Subic)", expressway: "SCTEX", km: 0 },
+          { id: 'sctex_dina', name: "Dinalupihan", expressway: "SCTEX", km: 10 },
+          { id: 'sctex_flori', name: "Floridablanca", expressway: "SCTEX", km: 25 },
+          { id: 'sctex_porac', name: "Porac", expressway: "SCTEX", km: 35 },
+          { id: 'sctex_clark_s', name: "Clark South", expressway: "SCTEX", km: 45 },
+          { id: 'sctex_mabiga', name: "Mabiga (NLEX Conn)", expressway: "SCTEX", km: 48 },
+          { id: 'sctex_clark_n', name: "Clark North", expressway: "SCTEX", km: 53 },
+          { id: 'sctex_dolores', name: "Dolores", expressway: "SCTEX", km: 58 },
+          { id: 'sctex_conc', name: "Concepcion", expressway: "SCTEX", km: 68 },
+          { id: 'sctex_sanmig', name: "San Miguel", expressway: "SCTEX", km: 78 },
+          { id: 'sctex_tarlac', name: "Tarlac City", expressway: "SCTEX", km: 88 },
+          
+          // --- TPLEX ---
+          { id: 'tplex_tarlac', name: "Tarlac City (TPLEX)", expressway: "TPLEX", km: 0 },
+          { id: 'tplex_vic', name: "Victoria", expressway: "TPLEX", km: 11 },
+          { id: 'tplex_pura', name: "Pura (Gerona)", expressway: "TPLEX", km: 19 },
+          { id: 'tplex_ramos', name: "Ramos (Paniqui)", expressway: "TPLEX", km: 25 },
+          { id: 'tplex_anao', name: "Anao (Moncada)", expressway: "TPLEX", km: 30 },
+          { id: 'tplex_carmen', name: "Carmen (Rosales)", expressway: "TPLEX", km: 40 },
+          { id: 'tplex_ura', name: "Urdaneta", expressway: "TPLEX", km: 57 },
+          { id: 'tplex_bina', name: "Binalonan", expressway: "TPLEX", km: 63 },
+          { id: 'tplex_poz', name: "Pozorrubio", expressway: "TPLEX", km: 74 },
+          { id: 'tplex_sison', name: "Sison", expressway: "TPLEX", km: 82 },
+          { id: 'tplex_ros', name: "Rosario (La Union)", expressway: "TPLEX", km: 89 },
+
+          // --- SLEX ---
+          { id: 'slex_mag', name: "Magallanes", expressway: "SLEX", km: 0 },
+          { id: 'slex_c5', name: "C5 / Nichols", expressway: "SLEX", km: 2 },
+          { id: 'slex_ala', name: "Alabang", expressway: "SLEX", km: 10 },
+          { id: 'slex_fil', name: "Filinvest", expressway: "SLEX", km: 11 },
+          { id: 'slex_sus', name: "Susana Heights", expressway: "SLEX", km: 14 },
+          { id: 'slex_ped', name: "San Pedro", expressway: "SLEX", km: 16 },
+          { id: 'slex_swood', name: "Southwoods", expressway: "SLEX", km: 19 },
+          { id: 'slex_carm', name: "Carmona", expressway: "SLEX", km: 22 },
+          { id: 'slex_mamp', name: "Mamplasan", expressway: "SLEX", km: 26 },
+          { id: 'slex_sta', name: "Sta. Rosa", expressway: "SLEX", km: 29 },
+          { id: 'slex_eton', name: "Eton City", expressway: "SLEX", km: 32 },
+          { id: 'slex_cab', name: "Cabuyao", expressway: "SLEX", km: 35 },
+          { id: 'slex_sil', name: "Silangan", expressway: "SLEX", km: 39 },
+          { id: 'slex_cal', name: "Calamba", expressway: "SLEX", km: 44 },
+          { id: 'slex_sto', name: "Sto. Tomas", expressway: "SLEX", km: 50 },
+
+          // --- STAR ---
+          { id: 'star_sto', name: "Sto. Tomas (STAR)", expressway: "STAR", km: 0 },
+          { id: 'star_tan', name: "Tanauan", expressway: "STAR", km: 15 },
+          { id: 'star_mal', name: "Malvar", expressway: "STAR", km: 20 },
+          { id: 'star_lipa', name: "Lipa", expressway: "STAR", km: 25 },
+          { id: 'star_iba', name: "Ibaan", expressway: "STAR", km: 35 },
+          { id: 'star_bat', name: "Batangas City", expressway: "STAR", km: 42 },
+
+          // --- SKYWAY 3 ---
+          { id: 'sky_buen', name: "Buendia (Skyway)", expressway: "SKYWAY", km: 0 },
+          { id: 'sky_qui', name: "Quirino", expressway: "SKYWAY", km: 2 },
+          { id: 'sky_nag', name: "Nagtahan", expressway: "SKYWAY", km: 4 },
+          { id: 'sky_dil', name: "Plaza Dilao", expressway: "SKYWAY", km: 5 },
+          { id: 'sky_que', name: "Quezon Ave", expressway: "SKYWAY", km: 9 },
+          { id: 'sky_aran', name: "Araneta / E.Rod", expressway: "SKYWAY", km: 10 },
+          { id: 'sky_bal', name: "Balintawak (Skyway)", expressway: "SKYWAY", km: 14 },
+
+          // --- CALAX ---
+          { id: 'cal_mam', name: "Mamplasan", expressway: "CALAX", km: 0 },
+          { id: 'cal_tech', name: "Laguna Technopark", expressway: "CALAX", km: 2 },
+          { id: 'cal_lag', name: "Laguna Blvd", expressway: "CALAX", km: 5 },
+          { id: 'cal_sta', name: "Sta. Rosa - Tagaytay", expressway: "CALAX", km: 9 },
+          { id: 'cal_sil', name: "Silang East", expressway: "CALAX", km: 16 },
+          { id: 'cal_sil_a', name: "Silang (Aguinaldo)", expressway: "CALAX", km: 20 },
+
+          // --- CAVITEX ---
+          { id: 'cav_man', name: "Manila (R1)", expressway: "CAVITEX", km: 0 },
+          { id: 'cav_zap', name: "Zapote", expressway: "CAVITEX", km: 7 },
+          { id: 'cav_kaw', name: "Kawit", expressway: "CAVITEX", km: 14 },
+
+          // --- MCX ---
+          { id: 'mcx_slex', name: "SLEX (MCX)", expressway: "MCX", km: 0 },
+          { id: 'mcx_daang', name: "Daang Hari", expressway: "MCX", km: 4 },
+        ];
+
+        // --- COMPONENTS ---
+
+        const PlazaDropdown = ({ label, options, selected, onSelect, disabled, placeholder }) => {
+          const [isOpen, setIsOpen] = useState(false);
+          const [search, setSearch] = useState("");
+          const dropdownRef = useRef(null);
+
+          const groupedOptions = useMemo(() => {
+            const groups = {};
+            const filtered = options.filter(opt => 
+              opt.name.toLowerCase().includes(search.toLowerCase()) || 
+              opt.expressway.toLowerCase().includes(search.toLowerCase())
+            );
+            filtered.forEach(opt => {
+              if (!groups[opt.expressway]) groups[opt.expressway] = [];
+              groups[opt.expressway].push(opt);
+            });
+            return groups;
+          }, [options, search]);
+
+          useEffect(() => {
+            const handleClickOutside = (event) => {
+              if (dropdownRef.current && !dropdownRef.current.contains(event.target)) setIsOpen(false);
+            };
+            document.addEventListener("mousedown", handleClickOutside);
+            return () => document.removeEventListener("mousedown", handleClickOutside);
+          }, []);
+
+          const handleSelect = (plaza) => {
+            onSelect(plaza);
+            setIsOpen(false);
+            setSearch("");
+          };
+
+          return (
+            <div className="relative w-full" ref={dropdownRef}>
+              <label className="text-xs font-bold text-gray-500 uppercase mb-1.5 ml-1 block">{label}</label>
+              <button
+                onClick={() => !disabled && setIsOpen(!isOpen)}
+                disabled={disabled}
+                className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all duration-300 ${
+                  disabled ? 'bg-gray-100 border-gray-200 cursor-not-allowed opacity-60' : 
+                  isOpen ? 'bg-white border-blue-500 ring-4 ring-blue-500/10 shadow-lg' : 
+                  'bg-white border-gray-200 hover:border-blue-300 hover:shadow-md'
+                }`}
+              >
+                <div className="flex items-center gap-3 overflow-hidden">
+                  {selected ? (
+                    <>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-sm text-white shrink-0 ${EXPRESSWAYS[selected.expressway].gradient}`}>
+                         <Icons.MapPin size={16} />
+                      </div>
+                      <div className="flex flex-col items-start min-w-0">
+                         <span className="text-sm font-bold text-gray-800 leading-tight truncate max-w-[180px]">{selected.name}</span>
+                         <span className={`text-[10px] font-bold ${EXPRESSWAYS[selected.expressway].text} opacity-90`}>{selected.expressway}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-8 h-8 rounded-lg bg-gray-200 flex items-center justify-center shrink-0">
+                         <Icons.Search size={16} className="text-gray-400" />
+                      </div>
+                      <span className="text-sm font-medium text-gray-400">{placeholder}</span>
+                    </>
+                  )}
+                </div>
+                <Icons.ChevronDown size={18} className={`text-gray-400 transition-transform duration-300 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isOpen && (
+                <div className="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200 origin-top max-h-80 flex flex-col">
+                  <div className="p-3 border-b border-gray-100 bg-gray-50/50 sticky top-0 z-10">
+                    <input 
+                      type="text" autoFocus placeholder="Search plaza..."
+                      className="w-full bg-white border border-gray-200 rounded-xl py-2.5 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                      value={search} onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-gray-200 flex-1 overscroll-contain">
+                    {Object.keys(groupedOptions).length === 0 ? (
+                       <div className="p-4 text-center text-gray-400 text-sm">No plazas found</div>
+                    ) : (
+                      Object.keys(groupedOptions).map(group => (
+                        <div key={group} className="mb-2">
+                          <div className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg mb-1 mx-1 flex items-center gap-2 ${EXPRESSWAYS[group].color} bg-opacity-10 text-gray-600`}>
+                            <div className={`w-2 h-2 rounded-full ${EXPRESSWAYS[group].color}`}></div>
+                            {group}
+                          </div>
+                          {groupedOptions[group].map(plaza => (
+                            <button
+                              key={plaza.id}
+                              onClick={() => handleSelect(plaza)}
+                              className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-gray-50 transition-colors group text-left"
+                            >
+                              <span className="text-sm font-semibold text-gray-700 group-hover:text-blue-700">{plaza.name}</span>
+                              {selected?.id === plaza.id && <Icons.Check size={16} className="text-blue-600" />}
+                            </button>
+                          ))}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        const App = () => {
+          const [entry, setEntry] = useState(null);
+          const [exit, setExit] = useState(null);
+          const [vehicleClass, setVehicleClass] = useState('1');
+          const [tripList, setTripList] = useState([]);
+
+          const validExits = useMemo(() => {
+            if (!entry) return [];
+            const entrySys = EXPRESSWAYS[entry.expressway].system;
+            const spineSystems = ['NORTH', 'SOUTH'];
+            return ALL_PLAZAS.filter(p => {
+               if (p.id === entry.id) return false; 
+               const exitSys = EXPRESSWAYS[p.expressway].system;
+               if (entrySys === exitSys) return true;
+               if (spineSystems.includes(entrySys) && spineSystems.includes(exitSys)) return true;
+               return p.expressway === entry.expressway;
+            });
+          }, [entry]);
+
+          useEffect(() => {
+            if (exit && !validExits.find(e => e.id === exit.id)) setExit(null);
+          }, [entry, validExits, exit]);
+
+          const calculateTrip = (start, end, vClass) => {
+            const idx = parseInt(vClass) - 1;
+            let details = [];
+            let total = 0;
+
+            const addSegment = (expy, cost) => {
+              details.push({ expy, cost: Math.round(cost) });
+              total += Math.round(cost);
+            };
+
+            const northExpressways = ['NLEX', 'SCTEX', 'TPLEX'];
+            const southExpressways = ['SLEX', 'SKYWAY', 'STAR', 'MCX'];
+            const isNorth = (expy) => northExpressways.includes(expy);
+            const isSouth = (expy) => southExpressways.includes(expy);
+
+            if (start.expressway === end.expressway) {
+              const dist = Math.abs(end.km - start.km);
+              let cost = 0;
+              
+              if (start.expressway === 'NLEX') {
+                const openSys = ["Balintawak", "Mindanao", "Karuhatan", "Meycauayan", "Marilao"];
+                const isStartOpen = openSys.some(s => start.name.includes(s));
+                const isEndOpen = openSys.some(s => end.name.includes(s));
+                
+                // 2026 RATES: Open System (+6, +12, +16)
+                const openRates = [85, 211, 254];
+                // 2026 RATES: Closed System (+0.26 per km)
+                const perKmRates = [4.76, 11.9, 14.28];
+                
+                if (isStartOpen && isEndOpen) cost = openRates[idx];
+                else if (isStartOpen && !isEndOpen) cost = openRates[idx] + (Math.abs(end.km - 12) * perKmRates[idx]);
+                else cost = dist * perKmRates[idx];
+              } 
+              else if (start.expressway === 'SCTEX') cost = dist * [5.8, 11.6, 17.4][idx];
+              else if (start.expressway === 'TPLEX') cost = dist * [5.2, 12.5, 15.6][idx];
+              // 2026 RATES: SLEX Adjusted
+              else if (start.expressway === 'SLEX') cost = dist * [5.2, 10.8, 15.8][idx];
+              // 2026 RATES: STAR Adjusted
+              else if (start.expressway === 'STAR') cost = dist * [4.6, 9.7, 13.8][idx];
+              else if (start.expressway === 'SKYWAY') cost = [264, 528, 792][idx]; 
+              else if (start.expressway === 'CALAX') cost = dist * [5.5, 11.0, 16.5][idx];
+              else if (start.expressway === 'CAVITEX') cost = [39, 78, 117][idx];
+              else if (start.expressway === 'MCX') cost = [19, 39, 58][idx];
+
+              addSegment(start.expressway, Math.max(cost, 15)); 
+            }
+            else {
+              // 1. GRAND TRAVERSE (NORTH <-> SOUTH via SKYWAY)
+              if ((isNorth(start.expressway) && isSouth(end.expressway)) || (isSouth(start.expressway) && isNorth(end.expressway))) {
+                  const nlexHub = { name: "Balintawak", km: 0, expressway: 'NLEX' };
+                  const skywayNlexHub = { name: "Balintawak (Skyway)", km: 14, expressway: 'SKYWAY' }; 
+                  const skywaySouthHub = { name: "Buendia (Skyway)", km: 0, expressway: 'SKYWAY' }; 
+
+                  if (isNorth(start.expressway)) {
+                      // NORTH -> SOUTH
+                      const leg1 = calculateTrip(start, nlexHub, vClass); 
+                      // Force recursion via specific segments to avoid cycle
+                      const leg2 = calculateTrip(skywayNlexHub, skywaySouthHub, vClass);
+                      const leg3 = calculateTrip(skywaySouthHub, end, vClass);
+                      return { total: leg1.total + leg2.total + leg3.total, details: [...leg1.details, ...leg2.details, ...leg3.details] };
+                  } else {
+                      // SOUTH -> NORTH
+                      const leg1 = calculateTrip(start, skywaySouthHub, vClass);
+                      const leg2 = calculateTrip(skywaySouthHub, skywayNlexHub, vClass);
+                      const leg3 = calculateTrip(nlexHub, end, vClass);
+                      return { total: leg1.total + leg2.total + leg3.total, details: [...leg1.details, ...leg2.details, ...leg3.details] };
+                  }
+              }
+
+              // 2. NLEX <-> SCTEX
+              if ((start.expressway === 'NLEX' && end.expressway === 'SCTEX') || (start.expressway === 'SCTEX' && end.expressway === 'NLEX')) {
+                const nlexPoint = { name: "Sta Ines", km: 78, expressway: 'NLEX' };
+                const sctexPoint = { name: "Mabiga", km: 48, expressway: 'SCTEX' };
+                let seg1, seg2;
+                
+                if (start.expressway === 'NLEX') {
+                    seg1 = calculateTrip(start, nlexPoint, vClass);
+                    seg2 = calculateTrip(sctexPoint, end, vClass);
+                } else {
+                    seg1 = calculateTrip(start, sctexPoint, vClass);
+                    seg2 = calculateTrip(nlexPoint, end, vClass);
+                }
+                return { total: seg1.total + seg2.total, details: [...seg1.details, ...seg2.details] };
+              }
+              
+              // 3. SCTEX <-> TPLEX
+              if ((start.expressway === 'SCTEX' && end.expressway === 'TPLEX') || (start.expressway === 'TPLEX' && end.expressway === 'SCTEX')) {
+                 const sctexPoint = { name: "Tarlac City", km: 88, expressway: 'SCTEX' };
+                 const tplexPoint = { name: "Tarlac City", km: 0, expressway: 'TPLEX' };
+                 let seg1, seg2;
+
+                 if (start.expressway === 'SCTEX') {
+                    seg1 = calculateTrip(start, sctexPoint, vClass);
+                    seg2 = calculateTrip(tplexPoint, end, vClass);
+                 } else {
+                    seg1 = calculateTrip(start, tplexPoint, vClass);
+                    seg2 = calculateTrip(sctexPoint, end, vClass);
+                 }
+                 return { total: seg1.total + seg2.total, details: [...seg1.details, ...seg2.details] };
+              }
+
+              // 4. NLEX <-> TPLEX (Via SCTEX)
+              if ((start.expressway === 'NLEX' && end.expressway === 'TPLEX') || (start.expressway === 'TPLEX' && end.expressway === 'NLEX')) {
+                 const nlexHub = { name: "Sta Ines", km: 78, expressway: 'NLEX' };
+                 const sctexStartHub = { name: "Mabiga", km: 48, expressway: 'SCTEX' };
+                 const sctexEndHub = { name: "Tarlac City", km: 88, expressway: 'SCTEX' };
+                 const tplexHub = { name: "Tarlac City", km: 0, expressway: 'TPLEX' };
+
+                 let nlexPart, sctexPart, tplexPart;
+
+                 if (start.expressway === 'NLEX') {
+                     nlexPart = calculateTrip(start, nlexHub, vClass);
+                     sctexPart = calculateTrip(sctexStartHub, sctexEndHub, vClass);
+                     tplexPart = calculateTrip(tplexHub, end, vClass);
+                 } else {
+                     tplexPart = calculateTrip(start, tplexHub, vClass);
+                     sctexPart = calculateTrip(sctexEndHub, sctexStartHub, vClass);
+                     nlexPart = calculateTrip(nlexHub, end, vClass);
+                 }
+                 return { total: nlexPart.total + sctexPart.total + tplexPart.total, details: [...nlexPart.details, ...sctexPart.details, ...tplexPart.details] };
+              }
+
+              // 5. SLEX <-> STAR
+              if ((start.expressway === 'SLEX' && end.expressway === 'STAR') || (start.expressway === 'STAR' && end.expressway === 'SLEX')) {
+                 const slexPoint = { name: "Sto Tomas", km: 50, expressway: 'SLEX' };
+                 const starPoint = { name: "Sto Tomas", km: 0, expressway: 'STAR' };
+                 let seg1, seg2;
+
+                 if (start.expressway === 'SLEX') {
+                    seg1 = calculateTrip(start, slexPoint, vClass);
+                    seg2 = calculateTrip(starPoint, end, vClass);
+                 } else {
+                    seg1 = calculateTrip(start, starPoint, vClass);
+                    seg2 = calculateTrip(slexPoint, end, vClass);
+                 }
+                 return { total: seg1.total + seg2.total, details: [...seg1.details, ...seg2.details] };
+              }
+
+              // 6. SLEX <-> SKYWAY
+              if ((start.expressway === 'SLEX' && end.expressway === 'SKYWAY') || (start.expressway === 'SKYWAY' && end.expressway === 'SLEX')) {
+                 const slexPoint = { name: "Magallanes", km: 0, expressway: 'SLEX' };
+                 const skyPoint = { name: "Buendia (Skyway)", km: 0, expressway: 'SKYWAY' }; // Simplified connection
+                 let seg1, seg2;
+
+                 if (start.expressway === 'SLEX') {
+                    seg1 = calculateTrip(start, slexPoint, vClass);
+                    seg2 = calculateTrip(skyPoint, end, vClass);
+                 } else {
+                    seg1 = calculateTrip(start, skyPoint, vClass);
+                    seg2 = calculateTrip(slexPoint, end, vClass);
+                 }
+                 return { total: seg1.total + seg2.total, details: [...seg1.details, ...seg2.details] };
+              }
+              
+              // 7. STAR <-> SKYWAY (Via SLEX)
+              if ((start.expressway === 'STAR' && end.expressway === 'SKYWAY') || (start.expressway === 'SKYWAY' && end.expressway === 'STAR')) {
+                  const starPoint = { name: "Sto Tomas", km: 0, expressway: 'STAR' };
+                  const slexStartPoint = { name: "Sto Tomas", km: 50, expressway: 'SLEX' };
+                  const slexEndPoint = { name: "Magallanes", km: 0, expressway: 'SLEX' };
+                  const skyPoint = { name: "Buendia (Skyway)", km: 0, expressway: 'SKYWAY' };
+
+                  let starPart, slexPart, skyPart;
+                  
+                  if (start.expressway === 'STAR') {
+                      starPart = calculateTrip(start, starPoint, vClass);
+                      slexPart = calculateTrip(slexStartPoint, slexEndPoint, vClass);
+                      skyPart = calculateTrip(skyPoint, end, vClass);
+                  } else {
+                      skyPart = calculateTrip(start, skyPoint, vClass);
+                      slexPart = calculateTrip(slexEndPoint, slexStartPoint, vClass);
+                      starPart = calculateTrip(starPoint, end, vClass);
+                  }
+                  return { total: starPart.total + slexPart.total + skyPart.total, details: [...starPart.details, ...slexPart.details, ...skyPart.details] };
+              }
+              
+              addSegment("Transfer", 0);
+            }
+            return { total, details };
+          };
+
+          const currentCalculation = useMemo(() => {
+            if (!entry || !exit) return null;
+            return calculateTrip(entry, exit, vehicleClass);
+          }, [entry, exit, vehicleClass]);
+
+          const addToTrip = () => {
+            if (!currentCalculation) return;
+            const newLeg = {
+              id: Date.now(),
+              entry,
+              exit,
+              total: currentCalculation.total,
+              details: currentCalculation.details
+            };
+            setTripList([...tripList, newLeg]);
+            setEntry(null);
+            setExit(null);
+          };
+
+          const grandTotals = useMemo(() => {
+            return tripList.reduce((acc, leg) => {
+              acc.total += leg.total;
+              leg.details.forEach(d => {
+                const rfid = EXPRESSWAYS[d.expy]?.rfid || 'Cash';
+                if (rfid === 'Easytrip') acc.easy += d.cost;
+                if (rfid === 'Autosweep') acc.auto += d.cost;
+              });
+              return acc;
+            }, { total: 0, easy: 0, auto: 0 });
+          }, [tripList]);
+
+          return (
+            <div className="pb-12">
+              <div className="bg-white/90 backdrop-blur-xl sticky top-0 z-40 border-b border-gray-100">
+                <div className="max-w-md mx-auto px-6 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="bg-gradient-to-tr from-blue-600 to-violet-600 p-2 rounded-xl text-white shadow-lg shadow-blue-500/20">
+                      <Icons.Navigation size={20} />
+                    </div>
+                    <div>
+                      <h1 className="text-xl font-black text-gray-800 tracking-tight leading-none">Toll<span className="text-blue-600">Mate</span></h1>
+                      <div className="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full inline-block mt-0.5 border border-blue-100">2026 RATES UPDATED</div>
+                    </div>
+                  </div>
+                  <div className="flex bg-gray-100 p-1 rounded-xl">
+                    {[{id:'1',i:Icons.Car},{id:'2',i:Icons.Bus},{id:'3',i:Icons.Truck}].map(v=>(
+                      <button key={v.id} onClick={()=>setVehicleClass(v.id)} className={`p-2 rounded-lg transition-all ${vehicleClass===v.id?'bg-white text-blue-600 shadow-sm':'text-gray-400'}`}><v.i size={18} /></button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-w-md mx-auto px-6 py-8 space-y-6">
+                
+                <div className="bg-blue-600/5 border border-blue-100 p-4 rounded-2xl flex items-start gap-3">
+                    <div className="bg-blue-100 p-2 rounded-lg text-blue-600 shrink-0"><Icons.Route size={16} /></div>
+                    <div>
+                        <h3 className="text-sm font-bold text-gray-800">Inter-Island Routing Active</h3>
+                        <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                            You can now select entry points from South Luzon and exits in North Luzon. The app will automatically calculate tolls traversing Skyway Stage 3.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="bg-white rounded-[2rem] shadow-xl shadow-blue-900/5 border border-white p-6 relative z-10">
+                  <PlazaDropdown label="Entry Point" options={ALL_PLAZAS} selected={entry} onSelect={setEntry} placeholder="Select Entry Plaza" />
+                  <div className="flex justify-center -my-3 relative z-0 opacity-50"><div className="h-8 border-l-2 border-dashed border-gray-300"></div></div>
+                  <div className="relative z-10 pt-2">
+                    <PlazaDropdown label="Destination" options={validExits} selected={exit} onSelect={setExit} disabled={!entry} placeholder={entry ? "Select Valid Exit" : "Select Entry First"} />
+                  </div>
+
+                  {currentCalculation ? (
+                    <div className="mt-6 pt-6 border-t border-gray-50 animate-in">
+                      <div className="flex justify-between items-end mb-4">
+                        <div>
+                           <p className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-1">Total Toll Fee</p>
+                           <div className="flex items-baseline gap-1">
+                             <span className="text-xl font-bold text-gray-400">₱</span>
+                             <span className="text-5xl font-black text-gray-800 tracking-tighter">{currentCalculation.total}</span>
+                           </div>
+                        </div>
+                        <div className="text-right">
+                           {currentCalculation.details.map((d, i) => (
+                             <div key={i} className="text-xs font-bold text-gray-500 flex items-center justify-end gap-1 mb-1">
+                               <span className={`w-2 h-2 rounded-full ${EXPRESSWAYS[d.expy].color}`}></span>
+                               {d.expy}: ₱{d.cost}
+                             </div>
+                           ))}
+                        </div>
+                      </div>
+                      <button onClick={addToTrip} className="w-full py-4 bg-gray-900 hover:bg-black text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-gray-900/20 active:scale-[0.98] transition-all">
+                        <Icons.Plus size={20} /> Add to Itinerary
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-6 pt-6 border-t border-gray-50 text-center">
+                      <span className="text-sm font-medium text-gray-400">Select entry and exit to calculate</span>
+                    </div>
+                  )}
+                </div>
+
+                {tripList.length > 0 && (
+                  <div className="animate-slide-up space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="bg-white p-4 rounded-2xl shadow-sm border border-blue-100 relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-3 opacity-10"><Icons.Zap size={40} className="text-blue-600"/></div>
+                        <p className="text-[10px] font-bold text-blue-500 uppercase">Easytrip Load</p>
+                        <p className="text-3xl font-black text-gray-800">₱{grandTotals.easy}</p>
+                      </div>
+                      <div className="bg-white p-4 rounded-2xl shadow-sm border border-green-100 relative overflow-hidden">
+                         <div className="absolute top-0 right-0 p-3 opacity-10"><Icons.CreditCard size={40} className="text-green-600"/></div>
+                        <p className="text-[10px] font-bold text-green-500 uppercase">Autosweep Load</p>
+                        <p className="text-3xl font-black text-gray-800">₱{grandTotals.auto}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-2xl p-2 shadow-sm border border-gray-100">
+                       {tripList.map((leg, i) => (
+                         <div key={leg.id} className="p-3 bg-gray-50 rounded-xl mb-2 last:mb-0 flex items-center justify-between">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="bg-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-sm text-gray-400 border border-gray-100 shrink-0">{i+1}</div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-gray-400 flex items-center gap-1">
+                                  {leg.entry.expressway} <Icons.ArrowRight size={10} /> {leg.exit.expressway}
+                                </div>
+                                <div className="text-sm font-bold text-gray-700 truncate max-w-[120px] sm:max-w-none">{leg.entry.name} to {leg.exit.name}</div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                               <span className="font-bold text-gray-800">₱{leg.total}</span>
+                               <button onClick={()=>setTripList(tripList.filter(t=>t.id!==leg.id))}><Icons.Trash2 size={16} className="text-gray-300 hover:text-red-500"/></button>
+                            </div>
+                         </div>
+                       ))}
+                       <div className="p-2 mt-2 bg-gray-900 rounded-xl flex justify-between items-center text-white px-4">
+                         <span className="text-xs font-medium opacity-70">Total Cash</span>
+                         <span className="text-xl font-bold">₱{grandTotals.total}</span>
+                       </div>
+                    </div>
+                    
+                    <button onClick={()=>setTripList([])} className="w-full text-center text-xs font-bold text-gray-400 hover:text-red-500 py-2">Clear Itinerary</button>
+                  </div>
+                )}
+                
+                <div className="mt-8 pt-4 border-t border-gray-200 text-center">
+                     <p className="text-xs text-gray-400 font-medium">© 2026 TollMate. All rights reserved.</p>
+                     <p className="text-xs text-gray-400 font-medium mt-0.5">Developed by Pierre C. De La Cruz</p>
+                </div>
+
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
